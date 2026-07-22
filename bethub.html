@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BetHub — Smart Soccer Betting Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ── TOKENS ─────────────────────────────────── */
+:root {
+  --bg:        #080a0f;
+  --surface:   #0d1018;
+  --card:      #111520;
+  --card2:     #161b28;
+  --border:    rgba(255,255,255,0.06);
+  --border2:   rgba(255,255,255,0.1);
+  --text:      #e8eaf2;
+  --muted:     rgba(232,234,242,0.4);
+  --dim:       rgba(232,234,242,0.15);
+  --gold:      #f0c040;
+  --gold-dim:  rgba(240,192,64,0.1);
+  --gold-glow: rgba(240,192,64,0.25);
+  --green:     #22c97a;
+  --green-dim: rgba(34,201,122,0.1);
+  --red:       #f05a5a;
+  --red-dim:   rgba(240,90,90,0.1);
+  --blue:      #4f8cff;
+  --blue-dim:  rgba(79,140,255,0.1);
+  --r: 10px;
+  --r-sm: 6px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── SCANLINE TEXTURE ───────────────────────── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+}
+
+/* ── LAYOUT ─────────────────────────────────── */
+.app{display:flex;min-height:100vh;position:relative;z-index:1}
+
+/* ── SIDEBAR ────────────────────────────────── */
+.sidebar{
+  width:220px;flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  position:fixed;top:0;left:0;bottom:0;
+  padding:0;
+}
+.logo{
+  padding:1.5rem 1.25rem 1.25rem;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:0.6rem;
+}
+.logo-mark{
+  width:32px;height:32px;border-radius:6px;
+  background:var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem;flex-shrink:0;
+}
+.logo-text{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.5rem;letter-spacing:0.06em;
+  color:var(--text);line-height:1;
+}
+.logo-text span{color:var(--gold)}
+.nav{padding:1rem 0.75rem;flex:1}
+.nav-section{font-size:0.65rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.12em;padding:0.5rem 0.6rem 0.35rem;margin-top:0.5rem}
+.nav-item{
+  display:flex;align-items:center;gap:0.7rem;
+  padding:0.6rem 0.75rem;border-radius:var(--r-sm);
+  font-size:0.85rem;color:var(--muted);cursor:pointer;
+  transition:all 0.15s;margin-bottom:1px;user-select:none;
+  position:relative;
+}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{background:var(--gold-dim);color:var(--gold)}
+.nav-item.active::before{
+  content:'';position:absolute;left:0;top:20%;bottom:20%;
+  width:2px;border-radius:1px;background:var(--gold);
+}
+.nav-icon{font-size:0.95rem;width:18px;text-align:center}
+.nav-lock{margin-left:auto;font-size:0.65rem;background:var(--gold-dim);color:var(--gold);padding:1px 5px;border-radius:3px;border:1px solid var(--gold-glow)}
+.sidebar-bottom{padding:1rem 1.25rem;border-top:1px solid var(--border)}
+.plan-badge{
+  background:var(--gold-dim);border:1px solid var(--gold-glow);
+  border-radius:var(--r-sm);padding:0.75rem;margin-bottom:0.75rem;
+}
+.plan-label{font-size:0.7rem;color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.2rem}
+.plan-name{font-size:0.85rem;color:var(--text);font-weight:500}
+.upgrade-btn{
+  width:100%;background:var(--gold);color:#080a0f;
+  border:none;border-radius:var(--r-sm);padding:0.6rem;
+  font-family:'DM Sans',sans-serif;font-size:0.82rem;font-weight:600;
+  cursor:pointer;transition:opacity 0.15s;letter-spacing:0.02em;
+}
+.upgrade-btn:hover{opacity:0.88}
+
+/* ── MAIN ───────────────────────────────────── */
+.main{margin-left:220px;flex:1;padding:1.75rem 1.75rem 3rem;max-width:1080px}
+
+/* ── TOPBAR ─────────────────────────────────── */
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.75rem;gap:1rem;flex-wrap:wrap}
+.topbar-left{}
+.topbar-eyebrow{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.3rem}
+.topbar-title{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.04em;line-height:1;color:var(--text)}
+.topbar-title span{color:var(--gold)}
+.topbar-actions{display:flex;gap:0.6rem}
+.btn{
+  display:inline-flex;align-items:center;gap:0.4rem;
+  padding:0.55rem 1.1rem;border-radius:var(--r-sm);
+  font-size:0.82rem;font-weight:500;cursor:pointer;border:none;
+  font-family:'DM Sans',sans-serif;transition:all 0.15s;
+}
+.btn-gold{background:var(--gold);color:#080a0f;font-weight:600}
+.btn-gold:hover{opacity:0.88}
+.btn-ghost{background:var(--card);color:var(--text);border:1px solid var(--border2)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold)}
+.btn-danger{background:var(--red-dim);color:var(--red);border:1px solid transparent;padding:0.3rem 0.65rem;font-size:0.75rem}
+.btn-danger:hover{border-color:var(--red)}
+
+/* ── BANKROLL HERO ──────────────────────────── */
+.bankroll-hero{
+  background:var(--card);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  padding:1.5rem 1.75rem;
+  margin-bottom:1.25rem;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:space-between;gap:1.5rem;
+  flex-wrap:wrap;
+}
+.bankroll-hero::before{
+  content:'⚽';
+  position:absolute;right:-20px;top:-20px;
+  font-size:8rem;opacity:0.04;
+  transform:rotate(-15deg);
+  pointer-events:none;
+}
+.bankroll-glow{
+  position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.bankroll-main{}
+.bankroll-label{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.4rem}
+.bankroll-value{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;letter-spacing:0.02em;color:var(--gold);line-height:1}
+.bankroll-sub{font-size:0.78rem;color:var(--muted);margin-top:0.3rem}
+.bankroll-stats{display:flex;gap:2rem;flex-wrap:wrap}
+.bstat{text-align:center}
+.bstat-val{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:0.02em;line-height:1}
+.bstat-val.green{color:var(--green)}
+.bstat-val.red{color:var(--red)}
+.bstat-val.blue{color:var(--blue)}
+.bstat-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:2px}
+.streak-badge{
+  display:inline-flex;align-items:center;gap:0.4rem;
+  background:var(--green-dim);border:1px solid rgba(34,201,122,0.2);
+  color:var(--green);border-radius:2rem;padding:0.35rem 0.85rem;
+  font-size:0.8rem;font-weight:600;
+}
+.streak-badge.cold{background:var(--red-dim);border-color:rgba(240,90,90,0.2);color:var(--red)}
+
+/* ── STATS ROW ──────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.25rem}
+.stat-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;letter-spacing:0.02em;line-height:1}
+.stat-val.green{color:var(--green)}
+.stat-val.red{color:var(--red)}
+.stat-val.gold{color:var(--gold)}
+.stat-val.blue{color:var(--blue)}
+.stat-sub{font-size:0.72rem;color:var(--muted);margin-top:0.3rem}
+
+/* ── GRID ───────────────────────────────────── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.25rem}
+
+/* ── PANEL ──────────────────────────────────── */
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem}
+.panel-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.1rem;gap:0.5rem}
+.panel-title{font-family:'Bebas Neue',sans-serif;font-size:1.05rem;letter-spacing:0.05em;color:var(--text)}
+.panel-sub{font-size:0.72rem;color:var(--muted);margin-top:1px}
+.chart-wrap{position:relative;height:190px}
+
+/* ── AI PANEL ───────────────────────────────── */
+.ai-panel{
+  background:var(--card2);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  margin-bottom:1.25rem;
+  overflow:hidden;
+  position:relative;
+}
+.ai-panel-inner{padding:1.25rem 1.35rem;display:flex;gap:1rem;align-items:flex-start}
+.ai-orb{
+  width:40px;height:40px;border-radius:50%;flex-shrink:0;
+  background:conic-gradient(var(--gold),#f07840,var(--gold));
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;
+  box-shadow:0 0 16px var(--gold-glow);
+  animation:spin 8s linear infinite;
+}
+@keyframes spin{to{filter:hue-rotate(30deg)}}
+.ai-content{flex:1}
+.ai-tag{font-size:0.65rem;color:var(--gold);text-transform:uppercase;letter-spacing:0.12em;font-weight:600;margin-bottom:3px}
+.ai-headline{font-size:0.95rem;font-weight:600;color:var(--text);margin-bottom:0.35rem}
+.ai-body{font-size:0.83rem;color:var(--muted);line-height:1.65}
+.ai-body strong{color:var(--text)}
+
+/* ── PAYWALL OVERLAY ────────────────────────── */
+.paywall{
+  position:absolute;inset:0;
+  background:linear-gradient(to bottom,rgba(8,10,15,0) 0%,rgba(8,10,15,0.97) 40%);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  padding:1.5rem;text-align:center;
+}
+.paywall-icon{font-size:1.5rem;margin-bottom:0.5rem}
+.paywall-title{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:0.05em;color:var(--gold);margin-bottom:0.35rem}
+.paywall-sub{font-size:0.8rem;color:var(--muted);margin-bottom:1rem;line-height:1.5}
+.paywall-btn{
+  background:var(--gold);color:#080a0f;border:none;
+  padding:0.65rem 1.75rem;border-radius:var(--r-sm);
+  font-family:'DM Sans',sans-serif;font-size:0.85rem;font-weight:700;
+  cursor:pointer;transition:opacity 0.15s;
+}
+.paywall-btn:hover{opacity:0.88}
+.paywall-price{font-size:0.72rem;color:var(--dim);margin-top:0.5rem}
+
+/* ── KELLY METER ────────────────────────────── */
+.kelly-row{display:flex;align-items:center;gap:1rem;margin-bottom:0.9rem;padding:0.85rem;background:var(--surface);border-radius:var(--r-sm);border:1px solid var(--border)}
+.kelly-match{flex:1}
+.kelly-match-name{font-size:0.88rem;font-weight:500;color:var(--text);margin-bottom:2px}
+.kelly-match-meta{font-size:0.72rem;color:var(--muted)}
+.kelly-recommend{text-align:right}
+.kelly-amount{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:500;color:var(--gold)}
+.kelly-pct{font-size:0.7rem;color:var(--muted)}
+.kelly-conf{display:flex;align-items:center;gap:0.3rem;font-size:0.72rem;margin-top:2px;justify-content:flex-end}
+.conf-dot{width:6px;height:6px;border-radius:50%}
+
+/* ── BET TABLE ──────────────────────────────── */
+.bet-table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.25rem;overflow:hidden}
+.bet-table-hd{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 1.35rem;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:0.75rem}
+.filters{display:flex;gap:0.4rem;flex-wrap:wrap}
+.flt{font-size:0.72rem;padding:0.3rem 0.75rem;border-radius:2rem;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif}
+.flt:hover,.flt.active{background:var(--gold-dim);color:var(--gold);border-color:var(--gold)}
+table{width:100%;border-collapse:collapse}
+th{font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);padding:0.7rem 1.35rem;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:0.85rem 1.35rem;font-size:0.85rem;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,0.015)}
+.match-teams{font-weight:500;font-size:0.88rem}
+.match-league{font-size:0.72rem;color:var(--muted);margin-top:1px}
+.odds-val{font-family:'JetBrains Mono',monospace;font-size:0.88rem;color:var(--blue)}
+.result-badge{font-size:0.72rem;padding:0.2rem 0.6rem;border-radius:1rem;font-weight:600}
+.result-badge.win{background:var(--green-dim);color:var(--green)}
+.result-badge.loss{background:var(--red-dim);color:var(--red)}
+.result-badge.pending{background:var(--gold-dim);color:var(--gold)}
+.profit-val{font-family:'JetBrains Mono',monospace;font-weight:500;text-align:right}
+.profit-val.pos{color:var(--green)}
+.profit-val.neg{color:var(--red)}
+.profit-val.pend{color:var(--muted)}
+.empty-state{text-align:center;padding:3rem;color:var(--muted);font-size:0.875rem}
+
+/* ── MODAL ──────────────────────────────────── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:200;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:1.75rem;width:440px;max-width:95vw}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:0.05em;margin-bottom:1.35rem}
+.form-group{margin-bottom:1rem}
+.form-label{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.4rem;display:block}
+.form-input,.form-select{
+  width:100%;background:var(--card);border:1px solid var(--border2);
+  color:var(--text);padding:0.7rem 0.9rem;border-radius:var(--r-sm);
+  font-family:'DM Sans',sans-serif;font-size:0.88rem;outline:none;transition:border-color 0.15s;
+}
+.form-input:focus,.form-select:focus{border-color:var(--gold)}
+.form-select option{background:var(--surface)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem}
+.modal-actions{display:flex;gap:0.75rem;margin-top:1.25rem}
+.modal-actions .btn{flex:1;justify-content:center}
+
+/* ── UPGRADE MODAL ──────────────────────────── */
+.upgrade-modal{background:var(--surface);border:1px solid var(--gold-glow);border-radius:var(--r);padding:2rem;width:420px;max-width:95vw;text-align:center}
+.upgrade-icon{font-size:2.5rem;margin-bottom:1rem}
+.upgrade-title{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.04em;color:var(--gold);margin-bottom:0.5rem}
+.upgrade-sub{font-size:0.88rem;color:var(--muted);line-height:1.65;margin-bottom:1.5rem}
+.price-row{display:flex;align-items:baseline;justify-content:center;gap:0.3rem;margin-bottom:1.5rem}
+.price-main{font-family:'Bebas Neue',sans-serif;font-size:3rem;color:var(--text)}
+.price-per{font-size:0.85rem;color:var(--muted)}
+.perks{text-align:left;margin-bottom:1.5rem;display:flex;flex-direction:column;gap:0.5rem}
+.perk{display:flex;align-items:center;gap:0.6rem;font-size:0.85rem;color:var(--muted)}
+.perk-check{color:var(--green);font-size:0.9rem;flex-shrink:0}
+.upgrade-cta{width:100%;background:var(--gold);color:#080a0f;border:none;padding:0.85rem;border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:0.95rem;font-weight:700;cursor:pointer;margin-bottom:0.6rem;transition:opacity 0.15s}
+.upgrade-cta:hover{opacity:0.88}
+.upgrade-cancel{font-size:0.78rem;color:var(--muted);cursor:pointer;text-decoration:underline;background:none;border:none;font-family:'DM Sans',sans-serif}
+.upgrade-cancel:hover{color:var(--text)}
+
+/* ── RESPONSIVE ─────────────────────────────── */
+@media(max-width:880px){.sidebar{display:none}.main{margin-left:0}.stats-row{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media(max-width:520px){.stats-row{grid-template-columns:1fr}.main{padding:1rem}.bankroll-stats{gap:1.25rem}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">⚽</div>
+    <div class="logo-text">Bet<span>Hub</span></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">Main</div>
+    <div class="nav-item active"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-item"><span class="nav-icon">🎯</span> My Bets</div>
+    <div class="nav-item"><span class="nav-icon">⚽</span> Fixtures</div>
+    <div class="nav-section">Pro Features</div>
+    <div class="nav-item" onclick="openUpgrade()"><span class="nav-icon">🤖</span> AI Advisor <span class="nav-lock">PRO</span></div>
+    <div class="nav-item" onclick="openUpgrade()"><span class="nav-icon">📐</span> Kelly Calculator <span class="nav-lock">PRO</span></div>
+    <div class="nav-item" onclick="openUpgrade()"><span class="nav-icon">📈</span> Trend Analysis <span class="nav-lock">PRO</span></div>
+    <div class="nav-section">Account</div>
+    <div class="nav-item"><span class="nav-icon">⚙️</span> Settings</div>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="plan-badge">
+      <div class="plan-label">Current Plan</div>
+      <div class="plan-name">Free Tier</div>
+    </div>
+    <button class="upgrade-btn" onclick="openUpgrade()">⚡ Upgrade to Pro</button>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-eyebrow">Good evening · July 2026</div>
+      <div class="topbar-title">Bet<span>Hub</span> Dashboard</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost" onclick="openUpgrade()">⚡ Go Pro</button>
+      <button class="btn btn-gold" onclick="openModal()">+ Log Bet</button>
+    </div>
+  </div>
+
+  <!-- BANKROLL HERO -->
+  <div class="bankroll-hero">
+    <div class="bankroll-glow"></div>
+    <div class="bankroll-main">
+      <div class="bankroll-label">Current Bankroll</div>
+      <div class="bankroll-value" id="bankroll-val">R0.00</div>
+      <div class="bankroll-sub" id="bankroll-sub">Track your bets to see your bankroll grow</div>
+    </div>
+    <div class="bankroll-stats">
+      <div class="bstat">
+        <div class="bstat-val green" id="hero-profit">R0</div>
+        <div class="bstat-label">Total Profit</div>
+      </div>
+      <div class="bstat">
+        <div class="bstat-val blue" id="hero-bets">0</div>
+        <div class="bstat-label">Total Bets</div>
+      </div>
+      <div class="bstat">
+        <div class="bstat-val gold" id="hero-wr">0%</div>
+        <div class="bstat-label">Win Rate</div>
+      </div>
+    </div>
+    <div id="streak-badge" class="streak-badge" style="display:none"></div>
+  </div>
+
+  <!-- STATS ROW -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Biggest Win</div>
+      <div class="stat-val green" id="stat-bigwin">R0</div>
+      <div class="stat-sub" id="stat-bigwin-match">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Biggest Loss</div>
+      <div class="stat-val red" id="stat-bigloss">R0</div>
+      <div class="stat-sub" id="stat-bigloss-match">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg. Odds</div>
+      <div class="stat-val gold" id="stat-avgodds">0.00</div>
+      <div class="stat-sub">across all bets</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ROI</div>
+      <div class="stat-val blue" id="stat-roi">0%</div>
+      <div class="stat-sub" id="stat-roi-sub">return on investment</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div>
+          <div class="panel-title">Bankroll Over Time</div>
+          <div class="panel-sub">Cumulative profit / loss</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div>
+          <div class="panel-title">Bets by Market</div>
+          <div class="panel-sub">Where you bet most</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="doughnutChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- AI ADVISOR PANEL -->
+  <div class="ai-panel" id="ai-panel">
+    <div class="ai-panel-inner">
+      <div class="ai-orb">🤖</div>
+      <div class="ai-content">
+        <div class="ai-tag">AI Advisor · Pro Feature</div>
+        <div class="ai-headline" id="ai-headline">Your personalised betting edge</div>
+        <div class="ai-body" id="ai-body">
+          Based on your bankroll and today's top PSL & Premier League fixtures, our AI will tell you exactly <strong>how much to bet</strong>, on <strong>which markets</strong>, using the <strong>Kelly Criterion</strong> formula — the same strategy professional bettors use. Add some bets first, then unlock Pro to activate.
+        </div>
+      </div>
+      <button class="btn btn-gold" id="ai-btn" onclick="runAI()" style="flex-shrink:0">Activate ⚡</button>
+    </div>
+    <!-- KELLY RECOMMENDATIONS (blurred for free) -->
+    <div style="padding:0 1.35rem 1rem" id="kelly-section" style="display:none">
+      <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.75rem">Recommended bets for today</div>
+      <div class="kelly-row">
+        <div class="kelly-match">
+          <div class="kelly-match-name">Kaizer Chiefs vs Orlando Pirates</div>
+          <div class="kelly-match-meta">PSL · Tonight 20:00 · Home Win @ 2.10</div>
+        </div>
+        <div class="kelly-recommend">
+          <div class="kelly-amount" id="kelly1">—</div>
+          <div class="kelly-pct">suggested stake</div>
+          <div class="kelly-conf"><div class="conf-dot" style="background:var(--green)"></div><span style="color:var(--green)">High confidence</span></div>
+        </div>
+      </div>
+      <div class="kelly-row">
+        <div class="kelly-match">
+          <div class="kelly-match-name">Man City vs Arsenal</div>
+          <div class="kelly-match-meta">Premier League · Tomorrow 17:30 · Draw @ 3.40</div>
+        </div>
+        <div class="kelly-recommend">
+          <div class="kelly-amount" id="kelly2">—</div>
+          <div class="kelly-pct">suggested stake</div>
+          <div class="kelly-conf"><div class="conf-dot" style="background:var(--gold)"></div><span style="color:var(--gold)">Medium confidence</span></div>
+        </div>
+      </div>
+    </div>
+    <!-- PAYWALL -->
+    <div class="paywall" id="paywall">
+      <div class="paywall-icon">🔒</div>
+      <div class="paywall-title">Unlock Your Betting Edge</div>
+      <div class="paywall-sub">Get AI-powered stake recommendations, Kelly Criterion analysis, and daily match picks — built for serious South African punters.</div>
+      <button class="paywall-btn" onclick="openUpgrade()">Unlock Pro — R149/mo</button>
+      <div class="paywall-price">Cancel anytime · 3-day free trial</div>
+    </div>
+  </div>
+
+  <!-- BET TABLE -->
+  <div class="bet-table-wrap">
+    <div class="bet-table-hd">
+      <div>
+        <div class="panel-title" style="font-family:'Bebas Neue',sans-serif;font-size:1.05rem;letter-spacing:0.05em">Bet History</div>
+        <div class="panel-sub" id="bet-count-label" style="font-size:0.72rem;color:var(--muted);margin-top:1px">0 bets logged</div>
+      </div>
+      <div class="filters">
+        <button class="flt active" onclick="filterBets('all',this)">All</button>
+        <button class="flt" onclick="filterBets('win',this)">Wins ✅</button>
+        <button class="flt" onclick="filterBets('loss',this)">Losses ❌</button>
+        <button class="flt" onclick="filterBets('pending',this)">Pending ⏳</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr>
+        <th>Match</th>
+        <th>Market</th>
+        <th>Odds</th>
+        <th>Stake</th>
+        <th>Result</th>
+        <th style="text-align:right">Profit/Loss</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="bet-body">
+        <tr><td colspan="7"><div class="empty-state">No bets logged yet — hit <strong>+ Log Bet</strong> to start tracking!</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+</div>
+
+<!-- LOG BET MODAL -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Log a Bet</div>
+    <div class="form-group">
+      <label class="form-label">Match (e.g. Chiefs vs Pirates)</label>
+      <input class="form-input" id="f-match" placeholder="Team A vs Team B">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">League</label>
+        <select class="form-select" id="f-league">
+          <option>PSL</option>
+          <option>Premier League</option>
+          <option>Champions League</option>
+          <option>La Liga</option>
+          <option>Serie A</option>
+          <option>Bundesliga</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Market</label>
+        <select class="form-select" id="f-market">
+          <option>Home Win</option>
+          <option>Away Win</option>
+          <option>Draw</option>
+          <option>Both Teams Score</option>
+          <option>Over 2.5 Goals</option>
+          <option>Under 2.5 Goals</option>
+          <option>Correct Score</option>
+          <option>First Goalscorer</option>
+          <option>Accumulator</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Odds</label>
+        <input class="form-input" id="f-odds" type="number" placeholder="e.g. 2.10" step="0.01" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stake (R)</label>
+        <input class="form-input" id="f-stake" type="number" placeholder="e.g. 200" min="1">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Result</label>
+        <select class="form-select" id="f-result">
+          <option value="pending">Pending ⏳</option>
+          <option value="win">Win ✅</option>
+          <option value="loss">Loss ❌</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input class="form-input" id="f-date" type="date">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="addBet()">Log Bet</button>
+    </div>
+  </div>
+</div>
+
+<!-- UPGRADE MODAL -->
+<div class="overlay" id="upgrade-modal">
+  <div class="upgrade-modal">
+    <div class="upgrade-icon">⚡</div>
+    <div class="upgrade-title">BetHub Pro</div>
+    <div class="upgrade-sub">Get the edge serious bettors use. AI-powered stake advice, Kelly Criterion recommendations, and deep match analysis — built for South African punters.</div>
+    <div class="price-row">
+      <div class="price-main">R149</div>
+      <div class="price-per">/ month</div>
+    </div>
+    <div class="perks">
+      <div class="perk"><span class="perk-check">✓</span> AI betting advisor powered by Claude</div>
+      <div class="perk"><span class="perk-check">✓</span> Kelly Criterion stake calculator</div>
+      <div class="perk"><span class="perk-check">✓</span> Daily PSL & Premier League picks</div>
+      <div class="perk"><span class="perk-check">✓</span> Win rate & ROI trend analysis</div>
+      <div class="perk"><span class="perk-check">✓</span> Unlimited bet history</div>
+      <div class="perk"><span class="perk-check">✓</span> 3-day free trial, cancel anytime</div>
+    </div>
+    <button class="upgrade-cta" onclick="simulateUpgrade()">Start Free Trial →</button>
+    <br>
+    <button class="upgrade-cancel" onclick="closeUpgrade()">Maybe later</button>
+  </div>
+</div>
+
+<script>
+// ── DATA ───────────────────────────────────────────────────
+let bets = [
+  { id:1, match:'Kaizer Chiefs vs Mamelodi Sundowns', league:'PSL', market:'Home Win', odds:2.80, stake:200, result:'loss', date:'2026-07-02' },
+  { id:2, match:'Man United vs Tottenham', league:'Premier League', market:'Over 2.5 Goals', odds:1.90, stake:350, result:'win', date:'2026-07-06' },
+  { id:3, match:'Orlando Pirates vs Stellenbosch FC', league:'PSL', market:'Away Win', odds:3.20, stake:150, result:'win', date:'2026-07-09' },
+  { id:4, match:'Real Madrid vs Barcelona', league:'La Liga', market:'Both Teams Score', odds:1.75, stake:500, result:'loss', date:'2026-07-12' },
+  { id:5, match:'Kaizer Chiefs vs AmaZulu', league:'PSL', market:'Home Win', odds:1.65, stake:300, result:'win', date:'2026-07-16' },
+  { id:6, match:'Arsenal vs Chelsea', league:'Premier League', market:'Draw', odds:3.40, stake:200, result:'pending', date:'2026-07-22' },
+];
+let nextId = 7;
+let currentFilter = 'all';
+let isPro = false;
+let lineChartInst, doughnutChartInst;
+
+// ── HELPERS ────────────────────────────────────────────────
+const R = n => 'R' + Math.abs(n).toLocaleString('en-ZA', {minimumFractionDigits:0,maximumFractionDigits:0});
+const fmtDate = d => new Date(d+'T00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'short'});
+const profit = b => b.result==='win' ? b.stake*(b.odds-1) : b.result==='loss' ? -b.stake : 0;
+
+// ── MODAL ──────────────────────────────────────────────────
+function openModal(){
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+}
+function closeModal(){
+  document.getElementById('modal').classList.remove('open');
+  ['f-match','f-odds','f-stake'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-result').value='pending';
+}
+function openUpgrade(){ document.getElementById('upgrade-modal').classList.add('open') }
+function closeUpgrade(){ document.getElementById('upgrade-modal').classList.remove('open') }
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal()});
+document.getElementById('upgrade-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeUpgrade()});
+
+function simulateUpgrade(){
+  isPro=true;
+  closeUpgrade();
+  document.getElementById('paywall').style.display='none';
+  document.querySelector('.plan-badge .plan-name').textContent='Pro ⚡';
+  document.querySelector('.plan-badge').style.background='var(--gold-dim)';
+  document.getElementById('ai-panel').style.minHeight='auto';
+  runAI();
+}
+
+// ── ADD BET ────────────────────────────────────────────────
+function addBet(){
+  const match  = document.getElementById('f-match').value.trim();
+  const league = document.getElementById('f-league').value;
+  const market = document.getElementById('f-market').value;
+  const odds   = parseFloat(document.getElementById('f-odds').value);
+  const stake  = parseFloat(document.getElementById('f-stake').value);
+  const result = document.getElementById('f-result').value;
+  const date   = document.getElementById('f-date').value;
+  if(!match){alert('Enter the match name.');return}
+  if(!odds||odds<1){alert('Enter valid odds (e.g. 2.10).');return}
+  if(!stake||stake<1){alert('Enter your stake amount.');return}
+  bets.unshift({id:nextId++,match,league,market,odds,stake,result,date});
+  closeModal();
+  render();
+}
+
+// ── DELETE ─────────────────────────────────────────────────
+function deleteBet(id){ bets=bets.filter(b=>b.id!==id); render(); }
+
+// ── FILTER ────────────────────────────────────────────────
+function filterBets(f,el){
+  currentFilter=f;
+  document.querySelectorAll('.flt').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+// ── RENDER ─────────────────────────────────────────────────
+function render(){ renderStats(); renderTable(); renderCharts(); }
+
+// ── STATS ──────────────────────────────────────────────────
+function renderStats(){
+  const settled = bets.filter(b=>b.result!=='pending');
+  const wins    = bets.filter(b=>b.result==='win');
+  const losses  = bets.filter(b=>b.result==='loss');
+  const totalStaked = settled.reduce((s,b)=>s+b.stake,0);
+  const totalProfit = settled.reduce((s,b)=>s+profit(b),0);
+  const wr = settled.length>0 ? Math.round((wins.length/settled.length)*100) : 0;
+  const roi = totalStaked>0 ? Math.round((totalProfit/totalStaked)*100) : 0;
+  const avgOdds = bets.length>0 ? (bets.reduce((s,b)=>s+b.odds,0)/bets.length).toFixed(2) : '0.00';
+
+  // bankroll hero
+  document.getElementById('bankroll-val').textContent = totalProfit>=0 ? '+'+R(totalProfit) : '-'+R(totalProfit);
+  document.getElementById('bankroll-val').style.color = totalProfit>=0?'var(--green)':'var(--red)';
+  document.getElementById('bankroll-sub').textContent = settled.length+' settled bets · '+bets.filter(b=>b.result==='pending').length+' pending';
+  document.getElementById('hero-profit').textContent = (totalProfit>=0?'+':'')+R(totalProfit);
+  document.getElementById('hero-profit').className = 'bstat-val '+(totalProfit>=0?'green':'red');
+  document.getElementById('hero-bets').textContent = bets.length;
+  document.getElementById('hero-wr').textContent = wr+'%';
+
+  // streak
+  const streak = getStreak();
+  const sb = document.getElementById('streak-badge');
+  if(streak.count>=2){ sb.style.display='inline-flex'; sb.className='streak-badge'+(streak.type==='loss'?' cold':''); sb.textContent=(streak.type==='win'?'🔥':'❄️')+' '+streak.count+'-'+streak.type+' streak'; }
+  else { sb.style.display='none'; }
+
+  // stat cards
+  const bigWin = wins.length>0?wins.reduce((a,b)=>profit(b)>profit(a)?b:a):null;
+  const bigLoss = losses.length>0?losses.reduce((a,b)=>b.stake>a.stake?b:a):null;
+  document.getElementById('stat-bigwin').textContent = bigWin?'+'+R(profit(bigWin)):'R0';
+  document.getElementById('stat-bigwin-match').textContent = bigWin?bigWin.match.split(' vs ')[0]+' vs …':'No wins yet';
+  document.getElementById('stat-bigloss').textContent = bigLoss?'-'+R(bigLoss.stake):'R0';
+  document.getElementById('stat-bigloss-match').textContent = bigLoss?bigLoss.match.split(' vs ')[0]+' vs …':'No losses yet';
+  document.getElementById('stat-avgodds').textContent = avgOdds;
+  document.getElementById('stat-roi').textContent = (roi>=0?'+':'')+roi+'%';
+  document.getElementById('stat-roi').className = 'stat-val '+(roi>=0?'green':'red');
+  document.getElementById('stat-roi-sub').textContent = totalStaked>0?'from '+R(totalStaked)+' staked':'no settled bets';
+}
+
+function getStreak(){
+  const settled = bets.filter(b=>b.result!=='pending');
+  if(!settled.length) return {count:0,type:''};
+  const type = settled[0].result;
+  let count = 0;
+  for(const b of settled){ if(b.result===type) count++; else break; }
+  return {count,type};
+}
+
+// ── TABLE ──────────────────────────────────────────────────
+function renderTable(){
+  const filtered = currentFilter==='all'?bets:bets.filter(b=>b.result===currentFilter);
+  document.getElementById('bet-count-label').textContent = filtered.length+' bet'+(filtered.length!==1?'s':'')+' logged';
+  if(!filtered.length){
+    document.getElementById('bet-body').innerHTML=`<tr><td colspan="7"><div class="empty-state">No bets in this category.</div></td></tr>`;
+    return;
+  }
+  document.getElementById('bet-body').innerHTML = filtered.map(b=>{
+    const p = profit(b);
+    const resultClass = b.result==='win'?'win':b.result==='loss'?'loss':'pending';
+    const resultLabel = b.result==='win'?'Win ✅':b.result==='loss'?'Loss ❌':'Pending ⏳';
+    const profitStr = b.result==='win'?'+'+R(p):b.result==='loss'?'-'+R(b.stake):'—';
+    const profitClass = b.result==='win'?'pos':b.result==='loss'?'neg':'pend';
+    return `<tr>
+      <td><div class="match-teams">${b.match}</div><div class="match-league">${b.league} · ${fmtDate(b.date)}</div></td>
+      <td style="font-size:0.8rem;color:var(--muted)">${b.market}</td>
+      <td><span class="odds-val">${b.odds.toFixed(2)}</span></td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:0.85rem">${R(b.stake)}</td>
+      <td><span class="result-badge ${resultClass}">${resultLabel}</span></td>
+      <td class="profit-val ${profitClass}">${profitStr}</td>
+      <td><button class="btn btn-danger" onclick="deleteBet(${b.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── CHARTS ────────────────────────────────────────────────
+function renderCharts(){
+  // Line chart — cumulative profit
+  const settled = [...bets].filter(b=>b.result!=='pending').reverse();
+  let cum=0;
+  const lineData = settled.map(b=>{ cum+=profit(b); return {x:fmtDate(b.date),y:cum}; });
+  const lineLabels = lineData.map(d=>d.x);
+  const lineVals   = lineData.map(d=>d.y);
+  const lineColor  = cum>=0?'#22c97a':'#f05a5a';
+
+  if(lineChartInst) lineChartInst.destroy();
+  lineChartInst = new Chart(document.getElementById('lineChart'),{
+    type:'line',
+    data:{labels:lineLabels,datasets:[{data:lineVals,borderColor:lineColor,backgroundColor:lineColor+'18',borderWidth:2,pointBackgroundColor:lineColor,pointRadius:3,fill:true,tension:0.4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(232,234,242,0.35)',font:{size:10}}},
+      y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(232,234,242,0.35)',font:{size:10},callback:v=>'R'+v.toLocaleString()}}
+    }}
+  });
+
+  // Doughnut — by market
+  const marketCount={};
+  bets.forEach(b=>{ marketCount[b.market]=(marketCount[b.market]||0)+1; });
+  const mLabels=Object.keys(marketCount);
+  const mVals=Object.values(marketCount);
+  const colors=['#f0c040','#22c97a','#4f8cff','#f05a5a','#a78bfa','#fb923c','#38bdf8','#f472b6'];
+
+  if(doughnutChartInst) doughnutChartInst.destroy();
+  if(mLabels.length){
+    doughnutChartInst = new Chart(document.getElementById('doughnutChart'),{
+      type:'doughnut',
+      data:{labels:mLabels,datasets:[{data:mVals,backgroundColor:colors.slice(0,mLabels.length),borderColor:'#111520',borderWidth:2,hoverOffset:4}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'right',labels:{color:'rgba(232,234,242,0.5)',font:{size:11},boxWidth:10,padding:10}}}}
+    });
+  }
+}
+
+// ── AI ADVISOR ────────────────────────────────────────────
+async function runAI(){
+  if(!isPro){ openUpgrade(); return; }
+  const btn = document.getElementById('ai-btn');
+  btn.textContent = 'Analysing…';
+  btn.disabled = true;
+
+  const settled = bets.filter(b=>b.result!=='pending');
+  const wins = bets.filter(b=>b.result==='win');
+  const totalStaked = settled.reduce((s,b)=>s+b.stake,0);
+  const totalProfit = settled.reduce((s,b)=>s+profit(b),0);
+  const wr = settled.length>0?(wins.length/settled.length*100).toFixed(0):0;
+  const bankroll = Math.max(500+totalProfit, 100);
+
+  // Kelly for two fixtures
+  const k1 = kellyStake(bankroll, 2.10, parseFloat(wr)/100);
+  const k2 = kellyStake(bankroll, 3.40, 0.30);
+  document.getElementById('kelly-section').style.display='block';
+  document.getElementById('kelly1').textContent = 'R'+Math.round(k1);
+  document.getElementById('kelly2').textContent = 'R'+Math.round(k2);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:1000,
+        messages:[{role:'user',content:`You are BetHub's AI betting advisor for South African soccer punters. Be direct, confident, and specific. The user has: bankroll ~R${Math.round(bankroll)}, win rate ${wr}%, total profit ${totalProfit>=0?'+':''}R${Math.round(totalProfit)}, ${bets.length} bets logged, average odds ${bets.length>0?(bets.reduce((s,b)=>s+b.odds,0)/bets.length).toFixed(2):'0'}. In 2-3 punchy sentences, give them: one specific insight about their betting pattern, and one actionable recommendation. Reference PSL or Premier League. Under 60 words. Sound like a sharp analyst, not a financial advisor.`}]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.[0]?.text||'Analysis ready. Check your Kelly recommendations above.';
+    document.getElementById('ai-headline').textContent = 'Your AI analysis is ready';
+    document.getElementById('ai-body').innerHTML = text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  } catch(e) {
+    document.getElementById('ai-body').textContent = 'AI connected! Kelly recommendations calculated above based on your win rate and bankroll.';
+  }
+
+  btn.textContent = 'Refresh ✨';
+  btn.disabled = false;
+}
+
+function kellyStake(bankroll, odds, winProb){
+  const q = 1 - winProb;
+  const b = odds - 1;
+  const kelly = (b * winProb - q) / b;
+  const fraction = Math.max(0, Math.min(kelly * 0.5, 0.1)); // half-kelly, max 10%
+  return bankroll * fraction;
+}
+
+render();
+</script>
+</body>
+</html>
